@@ -1,0 +1,2 @@
+com/microservices/common/events/OrderCancelledEvent.class
+com/microservices/common/events/OrderPlacedEvent.class

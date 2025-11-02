@@ -1,0 +1,4 @@
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/api-gateway/src/main/java/com/microservices/gateway/config/GlobalCorsConfig.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/api-gateway/src/main/java/com/microservices/gateway/util/JwtUtil.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/api-gateway/src/main/java/com/microservices/gateway/config/JwtAuthenticationFilter.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/api-gateway/src/main/java/com/microservices/gateway/ApiGatewayApplication.java

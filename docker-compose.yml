@@ -1,0 +1,366 @@
+services:
+
+  # Account Service Database
+  account-mysql:
+    image: mysql:8.3.0
+    container_name: account-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${ACCOUNT_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: account_service
+      MYSQL_USER: ${ACCOUNT_MYSQL_USER}
+      MYSQL_PASSWORD: ${ACCOUNT_MYSQL_PASSWORD}
+    ports:
+      - "3309:3306"
+    volumes:
+      - account_mysql_data:/var/lib/mysql
+      - ./account-service/src/main/resources/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - microservices-network
+
+  # Payment Service Database
+  payment-mysql:
+    image: mysql:8.3.0
+    container_name: payment-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${PAYMENT_MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: payment_service
+      MYSQL_USER: ${PAYMENT_MYSQL_USER}
+      MYSQL_PASSWORD: ${PAYMENT_MYSQL_PASSWORD}
+    ports:
+      - "3308:3306"
+    volumes:
+      - payment_mysql_data:/var/lib/mysql
+      - ./payment-service/src/main/resources/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+    networks:
+      - microservices-network
+
+  # Order Service Database (Cassandra)
+  order-cassandra:
+    image: cassandra:4.1
+    container_name: order-cassandra
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: order_cluster
+      CASSANDRA_DC: datacenter1
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: SimpleSnitch
+    volumes:
+      - order_cassandra_data:/var/lib/cassandra
+    healthcheck:
+      test: [ "CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES' || exit 1" ]
+      interval: 15s
+      timeout: 10s
+      retries: 40         # Cassandra can take a while on first boot
+      start_period: 120s  # give it more time to bootstrap on Apple Silicon
+    networks:
+      - microservices-network
+
+  # Order Service Cassandra Initialization
+  order-cassandra-init:
+    image: cassandra:4.1
+    depends_on:
+      order-cassandra:
+        condition: service_healthy
+    volumes:
+      - ./order-service/src/main/resources/init-cassandra.sh:/init-cassandra.sh:ro
+    # Run the script via bash so it doesn't require executable bit
+    command: ["/bin/bash", "/init-cassandra.sh"]
+    environment:
+      CASSANDRA_HOST: order-cassandra
+      CASSANDRA_PORT: 9042
+    networks:
+      - microservices-network
+    restart: "no"
+
+  # Product Service Database (MongoDB)
+  product-mongodb:
+    image: mongo:7.0
+    container_name: product-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${PRODUCT_MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${PRODUCT_MONGO_INITDB_ROOT_PASSWORD}
+      MONGO_INITDB_DATABASE: product-service
+    volumes:
+      - product_mongodb_data:/data/db
+      - ./product-service/src/main/resources/init-mongo.js:/docker-entrypoint-initdb.d/init-mongo.js
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - microservices-network
+
+  # Zookeeper for Kafka
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_logs:/var/lib/zookeeper/log
+    healthcheck:
+      test: ["CMD-SHELL", "echo srvr | nc localhost 2181"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - microservices-network
+
+  # Kafka
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    ports:
+      - "9092:9092"
+      - "9101:9101"
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: localhost
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - microservices-network
+
+  # Kafka UI
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.1
+    container_name: kafka-ui
+    ports:
+      - "8090:8080"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      KAFKA_CLUSTERS_0_READONLY: false
+    restart: unless-stopped
+    networks:
+      - microservices-network
+
+  # ===========================================
+  # MICROSERVICES
+  # ===========================================
+
+  # Service Registry (Eureka Server)
+  service-registry:
+    build:
+      context: ./service-registry
+      dockerfile: Dockerfile
+    container_name: service-registry
+    ports:
+      - "8761:8761"
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Account Service
+  account-service:
+    build:
+      context: ./account-service
+      dockerfile: Dockerfile
+    container_name: account-service
+    ports:
+      - "8084:8084"
+    depends_on:
+      service-registry:
+        condition: service_healthy
+      account-mysql:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - ACCOUNT_SPRING_DATASOURCE_URL=jdbc:mysql://account-mysql:3306/account_service?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - ACCOUNT_MYSQL_USER=${ACCOUNT_MYSQL_USER}
+      - ACCOUNT_MYSQL_PASSWORD=${ACCOUNT_MYSQL_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Product Service
+  product-service:
+    build:
+      context: .
+      dockerfile: ./product-service/Dockerfile
+    container_name: product-service
+    ports:
+      - "8080:8080"
+    depends_on:
+      service-registry:
+        condition: service_healthy
+      product-mongodb:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - PRODUCT_SPRING_DATA_MONGODB_URI=mongodb://${PRODUCT_MONGO_INITDB_ROOT_USERNAME}:${PRODUCT_MONGO_INITDB_ROOT_PASSWORD}@product-mongodb:27017/product-service?authSource=admin
+      - PRODUCT_MONGO_INITDB_ROOT_USERNAME=${PRODUCT_MONGO_INITDB_ROOT_USERNAME}
+      - PRODUCT_MONGO_INITDB_ROOT_PASSWORD=${PRODUCT_MONGO_INITDB_ROOT_PASSWORD}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Order Service
+  order-service:
+    build:
+      context: .
+      dockerfile: ./order-service/Dockerfile
+    container_name: order-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      service-registry:
+        condition: service_healthy
+      order-cassandra-init:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - JWT_SECRET=${JWT_SECRET}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Payment Service
+  payment-service:
+    build:
+      context: .
+      dockerfile: ./payment-service/Dockerfile
+    container_name: payment-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      service-registry:
+        condition: service_healthy
+      payment-mysql:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - PAYMENT_SPRING_DATASOURCE_URL=jdbc:mysql://payment-mysql:3306/payment_service?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      - PAYMENT_MYSQL_USER=${PAYMENT_MYSQL_USER}
+      - PAYMENT_MYSQL_PASSWORD=${PAYMENT_MYSQL_PASSWORD}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: ./api-gateway
+      dockerfile: Dockerfile
+    container_name: api-gateway
+    ports:
+      - "8088:8088"
+    depends_on:
+      service-registry:
+        condition: service_healthy
+      account-service:
+        condition: service_healthy
+      product-service:
+        condition: service_healthy
+      order-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - JWT_SECRET=${JWT_SECRET}
+    networks:
+      - microservices-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+volumes:
+  account_mysql_data:
+  payment_mysql_data:
+  order_cassandra_data:
+  product_mongodb_data:
+  zookeeper_data:
+  zookeeper_logs:
+  kafka_data:
+
+networks:
+  microservices-network:
+    driver: bridge 

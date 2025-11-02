@@ -1,0 +1,17 @@
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/exception/UserAlreadyExistsException.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/util/JwtUtil.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/entity/Authority.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/AccountServiceApplication.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/dto/UserDto.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/entity/User.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/exception/ErrorResponse.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/repository/UserRepository.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/config/SecurityConfig.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/dto/LoginResponse.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/service/UserServiceImpl.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/exception/UserNotFoundException.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/controller/AccountController.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/exception/InvalidCredentialsException.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/service/UserService.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/exception/GlobalExceptionHandler.java
+/Users/ariannalangwang/Documents/-CS/-ICC/CHUWA/PROJECT/Spring-Boot-Microservices/account-service/src/main/java/com/microservices/account/dto/LoginRequest.java
